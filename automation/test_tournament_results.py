@@ -1,5 +1,6 @@
 import unittest
 
+from app import resolve_schedule_participant
 from tournament_results import (
     CURRENT_BOUT_NUMBER,
     TOURNAMENT_RESULTS,
@@ -43,6 +44,36 @@ class TournamentResultsTests(unittest.TestCase):
         self.assertIsNone(result.winner)
         self.assertEqual(result.method, "Annulé")
         self.assertFalse(result_winner_is(result, "DAVEZAC MEVIZOU Noemie"))
+
+    def test_schedule_resolves_known_winners_in_later_bouts(self) -> None:
+        bouts_by_id = {
+            "bout-6": {
+                "combattant_1": "DEFLANDRE Quentin",
+                "combattant_2": "CORBEL Axel",
+            },
+            "bout-9": {
+                "combattant_1": "ARTHUR Robles",
+                "combattant_2": "JEAN Hugo",
+            },
+            "bout-17": {
+                "combattant_1": "Vainqueur du combat bout-6",
+                "combattant_2": "Vainqueur du combat bout-9",
+            },
+        }
+        bout_numbers = {"bout-6": 6, "bout-9": 9, "bout-17": 17}
+        bout_ids_by_number = {number: bout_id for bout_id, number in bout_numbers.items()}
+
+        resolved = [
+            resolve_schedule_participant(
+                participant,
+                bouts_by_id,
+                bout_numbers,
+                bout_ids_by_number,
+            )
+            for participant in bouts_by_id["bout-17"].values()
+        ]
+
+        self.assertEqual(resolved, ["DEFLANDRE Quentin", "JEAN Hugo"])
 
     def test_result_lookup_falls_back_to_the_pair(self) -> None:
         result = result_for_bout_or_pair(

@@ -461,6 +461,59 @@ def compact_result(
     return f"{side} · {result.method}"
 
 
+def resolve_schedule_participant(
+    value: str,
+    bouts_by_id: dict[str, dict[str, Any]],
+    bout_numbers: dict[str, int],
+    bout_ids_by_number: dict[int, str],
+    seen_numbers: frozenset[int] = frozenset(),
+) -> str:
+    slot_match = re.fullmatch(r"(Vainqueur|Perdant) Combat #(\d+)", value)
+    if slot_match is None:
+        reference_match = re.fullmatch(
+            r"(Vainqueur|Perdant) du combat (.+)",
+            value,
+        )
+        if reference_match is None:
+            return value
+        bout_number = bout_numbers.get(reference_match.group(2))
+        if bout_number is None:
+            return value
+        value = f"{reference_match.group(1)} Combat #{bout_number}"
+        slot_match = re.fullmatch(r"(Vainqueur|Perdant) Combat #(\d+)", value)
+
+    label, raw_number = slot_match.groups()
+    bout_number = int(raw_number)
+    if bout_number in seen_numbers:
+        return value
+    bout_id = bout_ids_by_number.get(bout_number)
+    bout = bouts_by_id.get(bout_id) if bout_id is not None else None
+    if bout is None:
+        return value
+
+    next_seen = seen_numbers | {bout_number}
+    fighter_a = resolve_schedule_participant(
+        str(bout["combattant_1"]),
+        bouts_by_id,
+        bout_numbers,
+        bout_ids_by_number,
+        next_seen,
+    )
+    fighter_b = resolve_schedule_participant(
+        str(bout["combattant_2"]),
+        bouts_by_id,
+        bout_numbers,
+        bout_ids_by_number,
+        next_seen,
+    )
+    result = result_for_bout_or_pair(bout_number, fighter_a, fighter_b)
+    if result is None or result.winner is None:
+        return value
+    if label == "Vainqueur":
+        return result.winner
+    return fighter_b if result_winner_is(result, fighter_a) else fighter_a
+
+
 def render_round_robin_html(
     fighters: Sequence[Fighter],
     category: Category | None = None,
@@ -1756,6 +1809,19 @@ def main() -> None:
                 bout_id: position + 1
                 for position, bout_id in enumerate(schedule_report["order"])
             }
+            bouts_by_id = {str(bout["id"]): bout for bout in schedule_bouts}
+            bout_ids_by_number = {
+                number: bout_id for bout_id, number in global_numbers.items()
+            }
+            for column in ("Combattant A", "Combattant B"):
+                schedule_frame[column] = schedule_frame[column].map(
+                    lambda value: resolve_schedule_participant(
+                        str(value),
+                        bouts_by_id,
+                        global_numbers,
+                        bout_ids_by_number,
+                    )
+                )
             schedule_frame["Résultat"] = [
                 compact_result(
                     str(row["Combattant A"]),
