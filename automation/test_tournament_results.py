@@ -10,14 +10,14 @@ from tournament_results import (
 
 class TournamentResultsTests(unittest.TestCase):
     def test_four_reported_results_are_hard_coded(self) -> None:
-        self.assertEqual(len(TOURNAMENT_RESULTS), 5)
+        self.assertEqual(len(TOURNAMENT_RESULTS), 6)
         self.assertEqual(
             [result.method for result in TOURNAMENT_RESULTS],
-            ["Dec", "Sub", "Dec", "Dec", "Dec"],
+            ["Dec", "Sub", "Dec", "Dec", "Dec", "Dec"],
         )
         self.assertEqual(
             [result.bout_number for result in TOURNAMENT_RESULTS],
-            [1, 2, 3, 4, 5],
+            [1, 2, 3, 4, 5, 6],
         )
 
     def test_results_can_be_retrieved_by_official_bout_number(self) -> None:

@@ -51,6 +51,13 @@ TOURNAMENT_RESULTS = (
         method="Dec",
         bout_number=5,
     ),
+    BoutResult(
+        fighter_a="DEFLANDRE Quentin",
+        fighter_b="CORBEL Axel",
+        winner="DEFLANDRE Quentin",
+        method="Dec",
+        bout_number=6,
+    ),
 )
 
 
