@@ -3,14 +3,14 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 
-CURRENT_BOUT_NUMBER = 10
+CURRENT_BOUT_NUMBER = 12
 
 
 @dataclass(frozen=True)
 class BoutResult:
     fighter_a: str
     fighter_b: str
-    winner: str
+    winner: str | None
     method: str
     bout_number: int | None = None
 
@@ -81,6 +81,20 @@ TOURNAMENT_RESULTS = (
         method="Sub",
         bout_number=9,
     ),
+    BoutResult(
+        fighter_a="PANEPINTO Paul",
+        fighter_b="TEIPOARII Auto",
+        winner="PANEPINTO Paul",
+        method="Sub",
+        bout_number=10,
+    ),
+    BoutResult(
+        fighter_a="DAVEZAC MEVIZOU Noemie",
+        fighter_b="NOÉMIE OU ALEXIA",
+        winner=None,
+        method="Annulé",
+        bout_number=11,
+    ),
 )
 
 
@@ -135,4 +149,7 @@ def result_for_bout_or_pair(
 
 
 def result_winner_is(result: BoutResult, fighter_name: str) -> bool:
-    return normalize_fighter_name(result.winner) == normalize_fighter_name(fighter_name)
+    return (
+        result.winner is not None
+        and normalize_fighter_name(result.winner) == normalize_fighter_name(fighter_name)
+    )

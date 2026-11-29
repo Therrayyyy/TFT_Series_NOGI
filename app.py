@@ -398,7 +398,7 @@ def match_participants(
                 if source_match.first is not None or source_match.second is not None
                 else None
             )
-            if source_result is not None:
+            if source_result is not None and source_result.winner is not None:
                 participants.append(source_result.winner)
                 continue
             participants.append(f"Vainqueur Combat #{source_number}")
@@ -455,6 +455,8 @@ def compact_result(
     )
     if result is None:
         return ""
+    if result.winner is None:
+        return result.method
     side = "A" if result_winner_is(result, fighter_a) else "B"
     return f"{side} · {result.method}"
 
@@ -483,14 +485,18 @@ def render_round_robin_html(
             first.display_name,
             second.display_name,
         )
-        if result is not None:
+        if result is not None and result.winner is not None:
             wins[normalize_fighter_name(result.winner)] += 1
         result_badge = f" · {html.escape(result.method)}" if result else ""
         fighter_rows = []
         for fighter in (first, second):
             winner_class = (
                 " winner"
-                if result is not None and result_winner_is(result, fighter.display_name)
+                if (
+                    result is not None
+                    and result.winner is not None
+                    and result_winner_is(result, fighter.display_name)
+                )
                 else ""
             )
             fighter_rows.append(
@@ -1037,7 +1043,7 @@ def build_pdf(
                     first.display_name,
                     second.display_name,
                 )
-                if pool_result is not None:
+                if pool_result is not None and pool_result.winner is not None:
                     pool_wins[normalize_fighter_name(pool_result.winner)] += 1
                 pdf.setFillColor(white)
                 pdf.setStrokeColor(HexColor("#ddddda"))
