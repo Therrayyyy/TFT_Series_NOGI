@@ -13,22 +13,22 @@ from tournament_results import (
 
 class TournamentResultsTests(unittest.TestCase):
     def test_current_bout_is_next_unfinished_combat(self) -> None:
-        self.assertEqual(CURRENT_BOUT_NUMBER, 15)
+        self.assertEqual(CURRENT_BOUT_NUMBER, 16)
 
     def test_reported_results_are_hard_coded(self) -> None:
-        self.assertEqual(len(TOURNAMENT_RESULTS), 14)
+        self.assertEqual(len(TOURNAMENT_RESULTS), 15)
         self.assertEqual(
             [result.method for result in TOURNAMENT_RESULTS],
             [
                 "Décision", "Soumission", "Décision", "Décision", "Décision",
                 "Décision", "Soumission", "Soumission", "Soumission",
                 "Soumission", "Annulé", "Soumission", "Décision",
-                "Soumission",
+                "Soumission", "Décision",
             ],
         )
         self.assertEqual(
             [result.bout_number for result in TOURNAMENT_RESULTS],
-            list(range(1, 15)),
+            list(range(1, 16)),
         )
 
     def test_results_can_be_retrieved_by_official_bout_number(self) -> None:
@@ -51,6 +51,13 @@ class TournamentResultsTests(unittest.TestCase):
         assert result is not None
         self.assertEqual(result.winner, "DAVIS Adlai")
         self.assertEqual(result.method, "Soumission")
+
+    def test_combat_15_records_baptiste_as_decision_winner(self) -> None:
+        result = result_for_bout(15)
+        self.assertIsNotNone(result)
+        assert result is not None
+        self.assertEqual(result.winner, "EXILIE Baptiste")
+        self.assertEqual(result.method, "Décision")
 
     def test_canceled_bout_has_no_winner(self) -> None:
         result = result_for_bout(11)
