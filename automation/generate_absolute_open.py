@@ -45,19 +45,76 @@ def round_name(round_index: int, round_count: int) -> str:
     return f"Tour {round_index + 1}"
 
 
-def build_elimination(names: Sequence[str], seed: str | None = None) -> list[Bout]:
+def build_elimination(
+    names: Sequence[str],
+    seed: str | None = None,
+    forced_pair: tuple[str, str] | None = None,
+) -> list[Bout]:
+    rng = random.SystemRandom() if seed is None else random.Random(seed)
+    if forced_pair is not None:
+        normalized_names = {name.casefold(): name for name in names}
+        if (
+            forced_pair[0].casefold() not in normalized_names
+            or forced_pair[1].casefold() not in normalized_names
+            or forced_pair[0].casefold() == forced_pair[1].casefold()
+        ):
+            raise ValueError("Le combat imposé doit réunir deux inscrits distincts.")
+
     shuffled = list(names)
-    if seed is None:
-        random.SystemRandom().shuffle(shuffled)
-    else:
-        random.Random(seed).shuffle(shuffled)
+    rng.shuffle(shuffled)
 
     bracket_size = 1
     while bracket_size < len(shuffled):
         bracket_size *= 2
 
     slot_type = str | tuple[str, int] | None
-    slots: list[slot_type] = list(shuffled) + [None] * (bracket_size - len(shuffled))
+    slots: list[slot_type] = [None] * bracket_size
+    if forced_pair is not None and len(shuffled) == 6 and bracket_size == 8:
+        forced_names = [
+            normalized_names[forced_pair[0].casefold()],
+            normalized_names[forced_pair[1].casefold()],
+        ]
+        remaining_names = [
+            name for name in shuffled if name.casefold() not in {
+                forced_pair[0].casefold(),
+                forced_pair[1].casefold(),
+            }
+        ]
+        rng.shuffle(remaining_names)
+        other_pair = remaining_names[:2]
+        bye_fighters = remaining_names[2:]
+        forced_half = rng.choice((0, 1))
+        forced_match = forced_half * 2 + rng.choice((0, 1))
+        other_half = 1 - forced_half
+        other_match = other_half * 2 + rng.choice((0, 1))
+        if rng.choice((False, True)):
+            forced_names.reverse()
+        if rng.choice((False, True)):
+            other_pair.reverse()
+        slots[forced_match * 2:forced_match * 2 + 2] = forced_names
+        slots[other_match * 2:other_match * 2 + 2] = other_pair
+        forced_bye_match = forced_half * 2 + (1 - (forced_match % 2))
+        other_bye_match = other_half * 2 + (1 - (other_match % 2))
+        if rng.choice((False, True)):
+            bye_fighters.reverse()
+        slots[forced_bye_match * 2] = bye_fighters[0]
+        slots[other_bye_match * 2] = bye_fighters[1]
+    else:
+        if forced_pair is not None:
+            forced_names = [
+                normalized_names[forced_pair[0].casefold()],
+                normalized_names[forced_pair[1].casefold()],
+            ]
+            shuffled = [
+                name for name in shuffled if name.casefold() not in {
+                    forced_pair[0].casefold(),
+                    forced_pair[1].casefold(),
+                }
+            ]
+            rng.shuffle(shuffled)
+            shuffled = forced_names + shuffled
+        slots[:len(shuffled)] = shuffled
+
     bouts: list[Bout] = []
     next_number = 1
     round_count = bracket_size.bit_length() - 1
@@ -98,8 +155,13 @@ def build_elimination(names: Sequence[str], seed: str | None = None) -> list[Bou
     return bouts
 
 
-def generate_pdf(output_path: Path, names: Sequence[str], seed: str | None = None) -> int:
-    bouts = build_elimination(names, seed)
+def generate_pdf(
+    output_path: Path,
+    names: Sequence[str],
+    seed: str | None = None,
+    forced_pair: tuple[str, str] | None = None,
+) -> int:
+    bouts = build_elimination(names, seed, forced_pair)
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
         "AbsoluteOpenTitle",
@@ -195,6 +257,12 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         "--seed",
         help="Graine optionnelle pour reproduire le tirage.",
     )
+    parser.add_argument(
+        "--forced-pair",
+        nargs=2,
+        metavar=("PARTICIPANT_1", "PARTICIPANT_2"),
+        help="Impose un combat entre deux inscrits.",
+    )
     return parser.parse_args(argv)
 
 
@@ -210,7 +278,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     try:
-        bout_count = generate_pdf(args.output, names, args.seed)
+        bout_count = generate_pdf(
+            args.output,
+            names,
+            args.seed,
+            tuple(args.forced_pair) if args.forced_pair else None,
+        )
+    except ValueError as error:
+        print(f"Erreur : {error}", file=sys.stderr)
+        return 2
     except OSError as error:
         print(f"Erreur d’écriture du PDF : {error}", file=sys.stderr)
         return 2
