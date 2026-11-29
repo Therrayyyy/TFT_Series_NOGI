@@ -403,9 +403,70 @@
           "age_band": "M3",
           "weight": "-85",
           "level": "Débutant ( -1,5 ans)"
+        },
+        {
+          "last_name": "Teipoarii",
+          "first_name": "Auto",
+          "sex": "Homme",
+          "age_band": "M3",
+          "weight": "-85",
+          "level": "Débutant ( -1,5 ans)"
         }
       ],
-      "rounds": []
+      "rounds": [
+        [
+          {
+            "index": 0,
+            "first": {
+              "last_name": "De Yzaguirre",
+              "first_name": "Tom",
+              "sex": "Homme",
+              "age_band": "M3",
+              "weight": "-85",
+              "level": "Débutant ( -1,5 ans)",
+              "photo": "fighter_photos/017.jpg"
+            },
+            "second": {
+              "last_name": "Ojeda",
+              "first_name": "Ghislain",
+              "sex": "Homme",
+              "age_band": "M3",
+              "weight": "-85",
+              "level": "Débutant ( -1,5 ans)",
+              "photo": "fighter_photos/016.jpg"
+            },
+            "is_bye": false
+          },
+          {
+            "index": 1,
+            "first": {
+              "last_name": "Soler",
+              "first_name": "Kalvyn",
+              "sex": "Homme",
+              "age_band": "M3",
+              "weight": "-85",
+              "level": "Débutant ( -1,5 ans)"
+            },
+            "second": {
+              "last_name": "Teipoarii",
+              "first_name": "Auto",
+              "sex": "Homme",
+              "age_band": "M3",
+              "weight": "-85",
+              "level": "Débutant ( -1,5 ans)"
+            },
+            "is_bye": false
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "first": null,
+            "second": null,
+            "is_bye": false
+          }
+        ]
+      ]
     },
     {
       "category": [
@@ -422,7 +483,7 @@
           "age_band": "M3",
           "weight": "+85",
           "level": "Intermédiaire ( +1,5 ans & -4 ans)",
-          "photo": "fighter_photos/019.jpg"
+          "photo": "fighter_photos/020.jpg"
         },
         {
           "last_name": "Panepinto",
