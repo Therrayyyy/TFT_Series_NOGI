@@ -17,6 +17,11 @@ from automation.schedule_tournament import (
     export_schedule_pdf_bytes,
     generate_schedule,
 )
+from automation.tournament_results import (
+    normalize_fighter_name,
+    result_for_pair,
+    result_winner_is,
+)
 
 
 APP_DIR = Path(__file__).resolve().parent
@@ -378,6 +383,14 @@ def match_participants(
             participants.append(fighter.display_name)
         elif round_index > 0:
             source_match = rounds[round_index - 1][match.index * 2 + slot]
+            if source_match.first is not None and source_match.second is not None:
+                source_result = result_for_pair(
+                    source_match.first.display_name,
+                    source_match.second.display_name,
+                )
+                if source_result is not None:
+                    participants.append(source_result.winner)
+                    continue
             source_number = numbers.get((round_index - 1, source_match.index))
             if source_number is None:
                 raise ValueError("Combat source manquant pour un participant du tableau.")
@@ -392,14 +405,20 @@ def fighter_card(
     number: int | None,
     participants: Sequence[str],
     participant_fighters: Sequence[Fighter | None],
+    result: object | None = None,
 ) -> str:
     if match.is_bye:
         heading = "Qualifié d’office"
     else:
         heading = f"COMBAT #{number}" if number is not None else "COMBAT"
+        result_method = getattr(result, "method", None)
+        if result_method:
+            heading = f"{heading} · {result_method}"
 
     rows = "".join(
-        f'<div class="fighter{" pending" if name.startswith(("À déterminer", "Vainqueur")) else ""}">'
+        f'<div class="fighter'
+        f'{" pending" if name.startswith(("À déterminer", "Vainqueur")) else ""}'
+        f'{" winner" if result is not None and result_winner_is(result, name) else ""}">'
         f"{fighter_photo_html(participant_fighters[index])}"
         f"<span>{html.escape(name)}</span></div>"
         for index, name in enumerate(participants)
@@ -417,6 +436,14 @@ def round_robin_matches(fighters: Sequence[Fighter]) -> list[tuple[Fighter, Figh
     return [(first, second), (second, third), (first, third)]
 
 
+def compact_result(fighter_a: str, fighter_b: str) -> str:
+    result = result_for_pair(fighter_a, fighter_b)
+    if result is None:
+        return ""
+    side = "A" if result_winner_is(result, fighter_a) else "B"
+    return f"{side} · {result.method}"
+
+
 def render_round_robin_html(
     fighters: Sequence[Fighter],
     category: Category | None = None,
@@ -429,16 +456,37 @@ def render_round_robin_html(
                 f"{category_filename(category)}-P{index}"
             ]
 
-    matches = "".join(
-        f'<article class="match"><div class="match-heading">'
-        f"COMBAT #{bout_numbers.get(index, index)}</div>"
-        f'<div class="fighter">{fighter_photo_html(first)}<span>{html.escape(first.display_name)}</span></div>'
-        f'<div class="fighter">{fighter_photo_html(second)}<span>{html.escape(second.display_name)}</span></div></article>'
-        for index, (first, second) in enumerate(round_robin_matches(fighters), start=1)
-    )
+    match_cards: list[str] = []
+    wins = {
+        normalize_fighter_name(fighter.display_name): 0
+        for fighter in fighters
+    }
+    for index, (first, second) in enumerate(round_robin_matches(fighters), start=1):
+        result = result_for_pair(first.display_name, second.display_name)
+        if result is not None:
+            wins[normalize_fighter_name(result.winner)] += 1
+        result_badge = f" · {html.escape(result.method)}" if result else ""
+        fighter_rows = []
+        for fighter in (first, second):
+            winner_class = (
+                " winner"
+                if result is not None and result_winner_is(result, fighter.display_name)
+                else ""
+            )
+            fighter_rows.append(
+                f'<div class="fighter{winner_class}">{fighter_photo_html(fighter)}'
+                f"<span>{html.escape(fighter.display_name)}</span></div>"
+            )
+        match_cards.append(
+            '<article class="match"><div class="match-heading">'
+            f"COMBAT #{bout_numbers.get(index, index)}{result_badge}</div>"
+            f"{''.join(fighter_rows)}</article>"
+        )
+    matches = "".join(match_cards)
     standings = "".join(
         f'<tr><td class="standing-blank"></td><td>{html.escape(fighter.display_name)}</td>'
-        '<td class="standing-blank"></td><td class="standing-blank"></td></tr>'
+        f'<td>{wins[normalize_fighter_name(fighter.display_name)]}</td>'
+        '<td class="standing-blank"></td></tr>'
         for fighter in fighters
     )
     return (
@@ -643,12 +691,13 @@ def render_schedule_html(
             f"<td>{fighter_html(values['Combattant A'])}</td>"
             '<td class="schedule-vs">VS</td>'
             f"<td>{fighter_html(values['Combattant B'])}</td>"
+            f'<td class="schedule-result">{html.escape(compact_result(str(values["Combattant A"]), str(values["Combattant B"])))}</td>'
             "</tr>"
         )
     return (
         '<div class="schedule-table-wrap"><table class="schedule-table">'
         "<thead><tr><th>N°</th><th>Heure</th><th>Catégorie &amp; Phase</th>"
-        "<th>Combattant A</th><th>VS</th><th>Combattant B</th></tr></thead>"
+        "<th>Combattant A</th><th>VS</th><th>Combattant B</th><th>Résultat</th></tr></thead>"
         f"<tbody>{''.join(rows)}</tbody></table></div>"
     )
 
@@ -739,6 +788,14 @@ def render_bracket_html(
                 match_number,
                 match_participants(match, round_index, rounds, numbers),
                 [match.first] if match.is_bye else [match.first, match.second],
+                (
+                    result_for_pair(
+                        match.first.display_name,
+                        match.second.display_name,
+                    )
+                    if match.first is not None and match.second is not None
+                    else None
+                ),
             )
             cards.append(
                 f'<div class="match-position" style="left:{x}px;top:{y}px;'
@@ -941,6 +998,10 @@ def build_pdf(
             )
             match_bottom = header_bottom - 135
             match_width, match_height = 220, 68
+            pool_wins = {
+                normalize_fighter_name(fighter.display_name): 0
+                for fighter in fighters
+            }
             for index, (first, second) in enumerate(round_robin_matches(fighters), start=1):
                 x = 20 + (index - 1) * 240
                 pool_number = (
@@ -948,6 +1009,9 @@ def build_pdf(
                     if global_numbers
                     else index
                 )
+                pool_result = result_for_pair(first.display_name, second.display_name)
+                if pool_result is not None:
+                    pool_wins[normalize_fighter_name(pool_result.winner)] += 1
                 pdf.setFillColor(white)
                 pdf.setStrokeColor(HexColor("#ddddda"))
                 pdf.roundRect(x, match_bottom, match_width, match_height, 6, fill=1, stroke=1)
@@ -956,12 +1020,23 @@ def build_pdf(
                 pdf.rect(x, match_bottom + match_height - 21, match_width, 6, fill=1, stroke=0)
                 pdf.setFillColor(ink)
                 pdf.setFont("Helvetica-Bold", 9)
-                pdf.drawString(x + 10, match_bottom + match_height - 14, f"COMBAT #{pool_number}")
+                result_suffix = f" · {pool_result.method}" if pool_result else ""
+                pdf.drawString(
+                    x + 10,
+                    match_bottom + match_height - 14,
+                    f"COMBAT #{pool_number}{result_suffix}",
+                )
                 pdf.setFont("Helvetica", 8.5)
                 draw_pdf_fighter(
                     pdf, ImageReader, first, x + 10, match_bottom + 25, 16
                 )
                 first_name_x = x + (32 if first.photo_data else 10)
+                if pool_result is not None and result_winner_is(pool_result, first.display_name):
+                    pdf.setFillColor(HexColor("#756400"))
+                    pdf.setFont("Helvetica-Bold", 8.5)
+                else:
+                    pdf.setFillColor(ink)
+                    pdf.setFont("Helvetica", 8.5)
                 pdf.drawString(first_name_x, match_bottom + 29, first.display_name[:32])
                 pdf.setStrokeColor(HexColor("#ecece8"))
                 pdf.line(x + 8, match_bottom + 24, x + match_width - 8, match_bottom + 24)
@@ -969,6 +1044,12 @@ def build_pdf(
                     pdf, ImageReader, second, x + 10, match_bottom + 4, 16
                 )
                 second_name_x = x + (32 if second.photo_data else 10)
+                if pool_result is not None and result_winner_is(pool_result, second.display_name):
+                    pdf.setFillColor(HexColor("#756400"))
+                    pdf.setFont("Helvetica-Bold", 8.5)
+                else:
+                    pdf.setFillColor(ink)
+                    pdf.setFont("Helvetica", 8.5)
                 pdf.drawString(second_name_x, match_bottom + 8, second.display_name[:32])
 
             table_top = match_bottom - 32
@@ -1013,8 +1094,14 @@ def build_pdf(
                     fighter.display_name[:36],
                 )
                 column_left = table_x + column_widths[0] + column_widths[1]
-                for width in column_widths[2:]:
+                for metric_index, width in enumerate(column_widths[2:]):
                     pdf.rect(column_left, row_y, width, row_height, fill=0, stroke=1)
+                    if metric_index == 0:
+                        pdf.drawCentredString(
+                            column_left + width / 2,
+                            row_y + 11,
+                            str(pool_wins[normalize_fighter_name(fighter.display_name)]),
+                        )
                     column_left += width
 
             pdf.setFillColor(muted)
@@ -1194,10 +1281,16 @@ def build_pdf(
             match_number = numbers.get((round_index, match_index))
             if not match.is_bye and match_number is None:
                 raise ValueError("Numéro de combat manquant dans le tableau PDF.")
+            bout_result = (
+                result_for_pair(match.first.display_name, match.second.display_name)
+                if match.first is not None and match.second is not None
+                else None
+            )
             heading = (
                 "QUALIFIÉ D’OFFICE"
                 if match.is_bye
                 else f"COMBAT #{match_number}"
+                + (f" · {bout_result.method}" if bout_result is not None else "")
             )
             pdf.drawString(x + 7, y + card_height - 12, heading)
             pdf.setStrokeColor(HexColor("#e8e8e4"))
@@ -1211,6 +1304,10 @@ def build_pdf(
             for name_index, name in enumerate(names):
                 line_y = y + card_height - 31 - name_index * 17
                 fighter = participant_fighters[name_index]
+                if bout_result is not None and result_winner_is(bout_result, name):
+                    pdf.setFillColor(HexColor("#756400"))
+                else:
+                    pdf.setFillColor(ink)
                 draw_pdf_fighter(
                     pdf,
                     ImageReader,
@@ -1381,6 +1478,7 @@ def apply_styles() -> None:
           height:29px; padding:3px 8px; border-top:1px solid #ecece8;
           color:#171717; font-size:.76rem; font-weight:650; overflow:hidden;
         }
+        .fighter.winner { background:#fff8d8; color:#5f5000; font-weight:850; }
         .fighter-avatar {
           flex:0 0 22px; width:22px; height:22px; border-radius:50%;
           object-fit:cover; background:#ecece8;
@@ -1415,6 +1513,10 @@ def apply_styles() -> None:
         }
         .schedule-phase { color:#686868; white-space:nowrap; }
         .schedule-vs { text-align:center; color:#686868; font-weight:900; }
+        .schedule-result {
+          white-space:nowrap; text-align:center; font-weight:900;
+          color:#756400;
+        }
         .schedule-fighter {
           display:flex; align-items:center; gap:6px;
           min-width:150px; font-weight:650;
@@ -1609,6 +1711,10 @@ def main() -> None:
                 bout_id: position + 1
                 for position, bout_id in enumerate(schedule_report["order"])
             }
+            schedule_frame["Résultat"] = [
+                compact_result(str(row["Combattant A"]), str(row["Combattant B"]))
+                for _, row in schedule_frame.iterrows()
+            ]
 
     st.subheader("Tableaux de compétition")
     for category, category_fighters in grouped.items():

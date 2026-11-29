@@ -605,7 +605,7 @@ def export_schedule_pdf_bytes(
             fighter_cell(row_dict["Combattant A"]),
             "VS",
             fighter_cell(row_dict["Combattant B"]),
-            "",
+            str(row_dict.get("Résultat", "")),
         ])
 
     table = Table(
