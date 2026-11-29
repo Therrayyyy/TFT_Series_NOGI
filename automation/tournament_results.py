@@ -3,7 +3,7 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 
-CURRENT_BOUT_NUMBER = 24
+CURRENT_BOUT_NUMBER = 25
 
 
 @dataclass(frozen=True)
@@ -178,6 +178,13 @@ TOURNAMENT_RESULTS = (
         winner="ANDALO Colin",
         method="Soumission",
         bout_number=23,
+    ),
+    BoutResult(
+        fighter_a="GOIN Benjamin",
+        fighter_b="JEAN Hugo",
+        winner="JEAN Hugo",
+        method="Décision",
+        bout_number=24,
     ),
 )
 
