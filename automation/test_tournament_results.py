@@ -19,8 +19,9 @@ class TournamentResultsTests(unittest.TestCase):
         self.assertEqual(
             [result.method for result in TOURNAMENT_RESULTS],
             [
-                "Dec", "Sub", "Dec", "Dec", "Dec", "Dec", "Sub", "Sub", "Sub",
-                "Sub", "Annulé",
+                "Décision", "Soumission", "Décision", "Décision", "Décision",
+                "Décision", "Soumission", "Soumission", "Soumission",
+                "Soumission", "Annulé",
             ],
         )
         self.assertEqual(
@@ -33,7 +34,7 @@ class TournamentResultsTests(unittest.TestCase):
         self.assertIsNotNone(result)
         assert result is not None
         self.assertEqual(result.winner, "DAM Daven")
-        self.assertEqual(result.method, "Sub")
+        self.assertEqual(result.method, "Soumission")
 
     def test_canceled_bout_has_no_winner(self) -> None:
         result = result_for_bout(11)
