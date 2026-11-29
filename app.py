@@ -18,6 +18,7 @@ from automation.schedule_tournament import (
     generate_schedule,
 )
 from automation.tournament_results import (
+    CURRENT_BOUT_NUMBER,
     normalize_fighter_name,
     result_for_bout,
     result_for_pair,
@@ -678,6 +679,7 @@ def render_schedule_html(
         phase = str(values["Phase"])
         accent = phase in ("Petite Finale", "Finale")
         badge_class = " accent" if accent else ""
+        current_class = " current" if number == CURRENT_BOUT_NUMBER else ""
 
         def fighter_html(name: object) -> str:
             text = str(name)
@@ -697,7 +699,8 @@ def render_schedule_html(
             )
 
         rows.append(
-            "<tr>"
+            f'<tr class="schedule-current-row"'
+            f'{" data-current=\"true\"" if number == CURRENT_BOUT_NUMBER else ""}>'
             f'<td><span class="schedule-number{badge_class}">#{number}</span></td>'
             f'<td class="schedule-time">{html.escape(str(values["Heure estimée"]))}</td>'
             f'<td><span class="schedule-category">{schedule_category_badge(str(values["Catégorie"]))}</span>'
@@ -1529,6 +1532,14 @@ def apply_styles() -> None:
         .schedule-result {
           white-space:nowrap; text-align:center; font-weight:900;
           color:#756400;
+        }
+        .schedule-table tr[data-current="true"] td {
+          background:#dff3e4;
+          border-top:2px solid #2d8a46;
+          border-bottom:2px solid #2d8a46;
+        }
+        .schedule-table tr[data-current="true"] td:first-child {
+          box-shadow:inset 4px 0 0 #2d8a46;
         }
         .schedule-fighter {
           display:flex; align-items:center; gap:6px;

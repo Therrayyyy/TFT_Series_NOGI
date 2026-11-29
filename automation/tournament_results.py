@@ -3,6 +3,8 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 
+CURRENT_BOUT_NUMBER = 7
+
 
 @dataclass(frozen=True)
 class BoutResult:

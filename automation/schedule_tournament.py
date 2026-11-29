@@ -9,6 +9,11 @@ from typing import Iterable, Sequence
 
 import pandas as pd
 
+try:
+    from .tournament_results import CURRENT_BOUT_NUMBER
+except ImportError:
+    from tournament_results import CURRENT_BOUT_NUMBER
+
 
 START_TIME = "14:00"
 MATCH_DURATION_MINUTES = 6
@@ -554,9 +559,12 @@ def export_schedule_pdf_bytes(
         "Résultat",
     ]]
     accent_rows: list[int] = []
+    current_rows: list[int] = []
     for row in frame.itertuples(index=False, name=None):
         row_dict = dict(zip(frame.columns, row))
         number = row_dict["Ordre (#)"]
+        if int(number) == CURRENT_BOUT_NUMBER:
+            current_rows.append(len(data))
         phase = str(row_dict["Phase"])
         accent = phase in ("Petite Finale", "Finale")
         if accent:
@@ -635,6 +643,16 @@ def export_schedule_pdf_bytes(
             ]
         )
     )
+    for row_index in current_rows:
+        table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, row_index), (-1, row_index), colors.HexColor("#DFF3E4")),
+                    ("LINEABOVE", (0, row_index), (-1, row_index), 1.5, colors.HexColor("#2D8A46")),
+                    ("LINEBELOW", (0, row_index), (-1, row_index), 1.5, colors.HexColor("#2D8A46")),
+                ]
+            )
+        )
     story.append(table)
     doc.build(story)
     return output.getvalue()

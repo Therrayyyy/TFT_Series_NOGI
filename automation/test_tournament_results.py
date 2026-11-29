@@ -1,6 +1,7 @@
 import unittest
 
 from tournament_results import (
+    CURRENT_BOUT_NUMBER,
     TOURNAMENT_RESULTS,
     result_for_bout,
     result_for_pair,
@@ -9,6 +10,9 @@ from tournament_results import (
 
 
 class TournamentResultsTests(unittest.TestCase):
+    def test_current_bout_is_next_unfinished_combat(self) -> None:
+        self.assertEqual(CURRENT_BOUT_NUMBER, 7)
+
     def test_four_reported_results_are_hard_coded(self) -> None:
         self.assertEqual(len(TOURNAMENT_RESULTS), 6)
         self.assertEqual(
