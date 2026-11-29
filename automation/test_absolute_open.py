@@ -3,6 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from app import (
+    ABSOLUTE_OPEN_CATEGORY,
+    absolute_open_bracket,
+    build_pdf,
+    render_bracket_html,
+)
 from generate_absolute_open import build_elimination, generate_pdf, read_names
 
 
@@ -71,6 +77,33 @@ class AbsoluteOpenTests(unittest.TestCase):
             build_elimination(["A", "B"], seed="test", forced_pair=("A", "C"))
         with self.assertRaises(ValueError):
             build_elimination(["A", "B"], seed="test", forced_pair=("A", "a"))
+
+    def test_public_absolute_open_uses_the_standard_bracket_renderer(self) -> None:
+        fighters, rounds = absolute_open_bracket()
+        opening_pair = {
+            rounds[0][0].first.display_name,
+            rounds[0][0].second.display_name,
+        }
+
+        self.assertEqual(len(fighters), 6)
+        self.assertEqual([len(round_matches) for round_matches in rounds], [4, 2, 1])
+        self.assertEqual(opening_pair, {"Daven", "Noémie"})
+        self.assertTrue(rounds[0][1].is_bye)
+        self.assertTrue(rounds[0][3].is_bye)
+        bracket_html = render_bracket_html(
+            fighters,
+            rounds,
+            show_third_place=False,
+        )
+        self.assertIn("Demi-finales", bracket_html)
+        self.assertIn("COMBAT #5", bracket_html)
+        self.assertNotIn("third-place", bracket_html)
+        pdf = build_pdf(
+            {ABSOLUTE_OPEN_CATEGORY: fighters},
+            {ABSOLUTE_OPEN_CATEGORY: rounds},
+            show_third_place=False,
+        )
+        self.assertTrue(pdf.startswith(b"%PDF"))
 
 
 if __name__ == "__main__":

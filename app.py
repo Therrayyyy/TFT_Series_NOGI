@@ -59,7 +59,7 @@ class Fighter:
 
     @property
     def display_name(self) -> str:
-        return f"{self.last_name.upper()} {self.first_name}"
+        return f"{self.last_name.upper()} {self.first_name}".strip()
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,47 @@ class Match:
 
 
 Category = tuple[str, str, str, str]
+ABSOLUTE_OPEN_CATEGORY: Category = ("Mixte", "M3", "Open", "Absolute Open")
+
+
+def absolute_open_bracket() -> tuple[list[Fighter], list[list[Match]]]:
+    fighter_data = {
+        "Noémie": ("", "Noémie"),
+        "Daven": ("", "Daven"),
+        "Benjamin Goin": ("Goin", "Benjamin"),
+        "Anthony Verrecchia": ("Verrecchia", "Anthony"),
+        "Lucas": ("", "Lucas"),
+        "Gaspard": ("", "Gaspard"),
+    }
+    fighters_by_name = {
+        display_name: Fighter(
+            last_name=last_name,
+            first_name=first_name,
+            sex="Mixte",
+            age_band="M3",
+            weight="Open",
+            level="Absolute Open",
+        )
+        for display_name, (last_name, first_name) in fighter_data.items()
+    }
+    rounds = [
+        [
+            Match(0, fighters_by_name["Daven"], fighters_by_name["Noémie"]),
+            Match(1, fighters_by_name["Lucas"], None, is_bye=True),
+            Match(
+                2,
+                fighters_by_name["Anthony Verrecchia"],
+                fighters_by_name["Benjamin Goin"],
+            ),
+            Match(3, fighters_by_name["Gaspard"], None, is_bye=True),
+        ],
+        [
+            Match(0, None, fighters_by_name["Lucas"]),
+            Match(1, None, fighters_by_name["Gaspard"]),
+        ],
+        [Match(0, None, None)],
+    ]
+    return list(fighters_by_name.values()), rounds
 
 
 def load_public_tournament() -> tuple[list[Fighter], dict[Category, list[list[Match]]]]:
@@ -788,6 +829,7 @@ def render_bracket_html(
     rounds: Sequence[Sequence[Match]],
     category: Category | None = None,
     global_numbers: dict[str, int] | None = None,
+    show_third_place: bool = True,
 ) -> str:
     if len(fighters) == 3:
         return render_round_robin_html(fighters, category, global_numbers)
@@ -819,7 +861,12 @@ def render_bracket_html(
         if category is not None
         else combat_numbers(rounds)
     )
-    has_third_place = len(fighters) >= 4 and len(rounds) >= 2 and len(rounds[-2]) == 2
+    has_third_place = (
+        show_third_place
+        and len(fighters) >= 4
+        and len(rounds) >= 2
+        and len(rounds[-2]) == 2
+    )
     if has_third_place:
         bronze_id = f"{category_filename(category)}-B" if category is not None else ""
         third_place_number = (
@@ -983,6 +1030,7 @@ def build_pdf(
     grouped: dict[Category, list[Fighter]],
     bracket_by_category: dict[Category, list[list[Match]]],
     global_numbers: dict[str, int] | None = None,
+    show_third_place: bool = True,
 ) -> bytes:
     from reportlab.lib.colors import HexColor, white
     from reportlab.lib.pagesizes import A4, landscape
@@ -1009,7 +1057,12 @@ def build_pdf(
         is_round_robin = len(fighters) == 3
         layout, final_index = bracket_layout(rounds) if rounds else ([], -1)
         single_left = bool(rounds and len(rounds[0]) <= 4)
-        has_third_place = len(fighters) >= 4 and len(rounds) >= 2 and len(rounds[-2]) == 2
+        has_third_place = (
+            show_third_place
+            and len(fighters) >= 4
+            and len(rounds) >= 2
+            and len(rounds[-2]) == 2
+        )
         if has_third_place:
             bronze_id = f"{category_filename(category)}-B"
             third_place_number = (
@@ -1028,11 +1081,14 @@ def build_pdf(
         tree_height = bracket_height(rounds, 56, pdf_vertical_gap)
         sex, age_band, weight, level = category
         level_text = "" if level == "unique" else f" | {fighters[0].level}"
-        title = (
-            f"{sex} | {CATEGORY_LABELS[age_band]} | {display_weight(category)}"
-            f"{level_text} | {len(fighters)} combattant"
-            f"{'s' if len(fighters) > 1 else ''}"
-        )
+        if level == "Absolute Open":
+            title = f"Absolute Open | {len(fighters)} participants"
+        else:
+            title = (
+                f"{sex} | {CATEGORY_LABELS[age_band]} | {display_weight(category)}"
+                f"{level_text} | {len(fighters)} combattant"
+                f"{'s' if len(fighters) > 1 else ''}"
+            )
         title_lines = wrap_pdf_text(title, "Helvetica-Bold", 15, total_width - 40)
         header_height = 50 + 16 * len(title_lines)
         if len(fighters) == 3:
@@ -1769,13 +1825,14 @@ def main() -> None:
         return
 
     grouped = group_fighters(fighters)
+    absolute_fighters, absolute_rounds = absolute_open_bracket()
     st.session_state["tournament_brackets"] = public_brackets
     metric_columns = st.columns(3)
-    metric_columns[0].metric("Combattants", len(fighters))
-    metric_columns[1].metric("Catégories", len(grouped))
+    metric_columns[0].metric("Combattants", len(fighters) + len(absolute_fighters))
+    metric_columns[1].metric("Catégories", len(grouped) + 1)
     metric_columns[2].metric(
         "Tableaux à plusieurs",
-        sum(len(category_fighters) > 1 for category_fighters in grouped.values()),
+        sum(len(category_fighters) > 1 for category_fighters in grouped.values()) + 1,
     )
 
     with st.expander("Voir la répartition des catégories", expanded=False):
@@ -1789,6 +1846,15 @@ def main() -> None:
             }
             for category, category_fighters in grouped.items()
         ]
+        rows.append(
+            {
+                "Sexe": "Mixte",
+                "Tranche d’âge": "—",
+                "Poids": "Open",
+                "Niveau": "Absolute Open",
+                "Combattants": len(absolute_fighters),
+            }
+        )
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
     schedule_bouts = public_schedule_bouts(grouped, public_brackets)
@@ -1834,6 +1900,29 @@ def main() -> None:
     st.subheader("Tableaux de compétition")
     for category, category_fighters in grouped.items():
         render_category(category, category_fighters, global_numbers)
+
+    with st.container(key="print-category-absolute-open"):
+        with st.expander("Absolute Open · 6 combattants", expanded=False):
+            st.markdown(
+                render_bracket_html(
+                    absolute_fighters,
+                    absolute_rounds,
+                    show_third_place=False,
+                ),
+                unsafe_allow_html=True,
+            )
+            absolute_pdf = build_pdf(
+                {ABSOLUTE_OPEN_CATEGORY: absolute_fighters},
+                {ABSOLUTE_OPEN_CATEGORY: absolute_rounds},
+                show_third_place=False,
+            )
+            st.download_button(
+                "Enregistrer cette catégorie en PDF",
+                data=absolute_pdf,
+                file_name="TFT_Serie_No-GI_1_Absolute_Open.pdf",
+                mime="application/pdf",
+                key="absolute-open-pdf",
+            )
 
     try:
         pdf_bytes = build_pdf(
