@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app import (
     ABSOLUTE_OPEN_CATEGORY,
+    ABSOLUTE_OPEN_RESULTS,
     absolute_open_bracket,
     build_pdf,
     render_bracket_html,
@@ -93,15 +94,21 @@ class AbsoluteOpenTests(unittest.TestCase):
         bracket_html = render_bracket_html(
             fighters,
             rounds,
-            show_third_place=False,
+            bout_results=ABSOLUTE_OPEN_RESULTS,
         )
         self.assertIn("Demi-finales", bracket_html)
-        self.assertIn("COMBAT #5", bracket_html)
-        self.assertNotIn("third-place", bracket_html)
+        self.assertIn("COMBAT #1 · Soumission", bracket_html)
+        self.assertIn("COMBAT #3 · Soumission", bracket_html)
+        self.assertIn("COMBAT #5 · Soumission", bracket_html)
+        self.assertIn("COMBAT #6 POUR LE BRONZE · Soumission", bracket_html)
+        self.assertIn("<span>Gaspard</span>", bracket_html)
+        self.assertIn("<span>GOIN Benjamin</span>", bracket_html)
+        self.assertNotIn("Vainqueur Combat #", bracket_html)
+        self.assertNotIn("Perdant Combat #", bracket_html)
         pdf = build_pdf(
             {ABSOLUTE_OPEN_CATEGORY: fighters},
             {ABSOLUTE_OPEN_CATEGORY: rounds},
-            show_third_place=False,
+            bout_results=ABSOLUTE_OPEN_RESULTS,
         )
         self.assertTrue(pdf.startswith(b"%PDF"))
 

@@ -18,8 +18,10 @@ from automation.schedule_tournament import (
     generate_schedule,
 )
 from automation.tournament_results import (
+    BoutResult,
     CURRENT_BOUT_NUMBER,
     normalize_fighter_name,
+    pair_key,
     result_for_bout,
     result_for_bout_or_pair,
     result_for_pair,
@@ -72,6 +74,14 @@ class Match:
 
 Category = tuple[str, str, str, str]
 ABSOLUTE_OPEN_CATEGORY: Category = ("Mixte", "M3", "Open", "Absolute Open")
+ABSOLUTE_OPEN_RESULTS = (
+    BoutResult("Noémie", "Daven", "Daven", "Soumission", 1),
+    BoutResult("GOIN Benjamin", "VERRECCHIA Anthony", "GOIN Benjamin", "Soumission", 2),
+    BoutResult("Lucas", "Daven", "Lucas", "Soumission", 3),
+    BoutResult("Gaspard", "GOIN Benjamin", "Gaspard", "Soumission", 4),
+    BoutResult("Lucas", "Gaspard", "Gaspard", "Soumission", 5),
+    BoutResult("Daven", "GOIN Benjamin", "GOIN Benjamin", "Soumission", 6),
+)
 
 
 def absolute_open_bracket() -> tuple[list[Fighter], list[list[Match]]]:
@@ -417,6 +427,7 @@ def match_participants(
     round_index: int,
     rounds: Sequence[Sequence[Match]],
     numbers: dict[tuple[int, int], int],
+    bout_results: Sequence[BoutResult] | None = None,
 ) -> list[str]:
     if match.is_bye:
         return [match.first.display_name if match.first else "À déterminer"]
@@ -430,13 +441,21 @@ def match_participants(
             source_number = numbers.get((round_index - 1, source_match.index))
             if source_number is None:
                 raise ValueError("Combat source manquant pour un participant du tableau.")
+            source_participants = match_participants(
+                source_match,
+                round_index - 1,
+                rounds,
+                numbers,
+                bout_results,
+            )
             source_result = (
-                result_for_bout_or_pair(
+                bracket_result_for_bout_or_pair(
                     source_number,
-                    source_match.first.display_name if source_match.first is not None else "",
-                    source_match.second.display_name if source_match.second is not None else "",
+                    source_participants[0] if source_participants else "",
+                    source_participants[1] if len(source_participants) > 1 else "",
+                    bout_results,
                 )
-                if source_match.first is not None or source_match.second is not None
+                if source_participants
                 else None
             )
             if source_result is not None and source_result.winner is not None:
@@ -446,6 +465,28 @@ def match_participants(
         else:
             participants.append("À déterminer")
     return participants
+
+
+def bracket_result_for_bout_or_pair(
+    bout_number: int | None,
+    fighter_a: str,
+    fighter_b: str,
+    bout_results: Sequence[BoutResult] | None = None,
+) -> BoutResult | None:
+    if bout_results is None:
+        return result_for_bout_or_pair(bout_number, fighter_a, fighter_b)
+    target_pair = pair_key(fighter_a, fighter_b)
+    for result in bout_results:
+        if pair_key(result.fighter_a, result.fighter_b) == target_pair:
+            return result
+    if bout_number is not None:
+        for result in bout_results:
+            if (
+                result.bout_number == bout_number
+                and pair_key(result.fighter_a, result.fighter_b) == target_pair
+            ):
+                return result
+    return None
 
 
 def fighter_card(
@@ -830,6 +871,7 @@ def render_bracket_html(
     category: Category | None = None,
     global_numbers: dict[str, int] | None = None,
     show_third_place: bool = True,
+    bout_results: Sequence[BoutResult] | None = None,
 ) -> str:
     if len(fighters) == 3:
         return render_round_robin_html(fighters, category, global_numbers)
@@ -911,18 +953,26 @@ def render_bracket_html(
             match_number = numbers.get((round_index, match.index))
             if match_number is None and not match.is_bye:
                 raise ValueError("Numéro de combat manquant dans le tableau.")
+            participants = match_participants(
+                match,
+                round_index,
+                rounds,
+                numbers,
+                bout_results,
+            )
             card = fighter_card(
                 match,
                 match_number,
-                match_participants(match, round_index, rounds, numbers),
+                participants,
                 [match.first] if match.is_bye else [match.first, match.second],
                 (
-                    result_for_bout_or_pair(
+                    bracket_result_for_bout_or_pair(
                         match_number,
-                        match.first.display_name if match.first is not None else "",
-                        match.second.display_name if match.second is not None else "",
+                        participants[0] if participants else "",
+                        participants[1] if len(participants) > 1 else "",
+                        bout_results,
                     )
-                    if match.first is not None or match.second is not None
+                    if participants
                     else None
                 ),
             )
@@ -990,28 +1040,64 @@ def render_bracket_html(
     third_place = ""
     if has_third_place and third_place_number is not None:
         semi_round_index = len(rounds) - 2
-        semi_1_id = (
-            category_bout_id(category, semi_round_index, 0)
-            if category is not None
-            else ""
+        semi_numbers = numbers.get((semi_round_index, 0)), numbers.get((semi_round_index, 1))
+        bronze_participants: list[str] = []
+        for semi_index, semi_match in enumerate(rounds[semi_round_index]):
+            semi_participants = match_participants(
+                semi_match,
+                semi_round_index,
+                rounds,
+                numbers,
+                bout_results,
+            )
+            semi_result = bracket_result_for_bout_or_pair(
+                semi_numbers[semi_index],
+                semi_participants[0] if semi_participants else "",
+                semi_participants[1] if len(semi_participants) > 1 else "",
+                bout_results,
+            )
+            if semi_result is None or semi_result.winner is None:
+                semi_number = semi_numbers[semi_index]
+                bronze_participants.append(
+                    f"Perdant Combat #{semi_number}"
+                    if semi_number is not None
+                    else f"Perdant demi-finale {semi_index + 1}"
+                )
+            else:
+                bronze_participants.append(
+                    semi_participants[1]
+                    if result_winner_is(semi_result, semi_participants[0])
+                    else semi_participants[0]
+                )
+        bronze_result = bracket_result_for_bout_or_pair(
+            third_place_number,
+            bronze_participants[0],
+            bronze_participants[1],
+            bout_results,
         )
-        semi_2_id = (
-            category_bout_id(category, semi_round_index, 1)
-            if category is not None
-            else ""
-        )
-        semi_1_number = global_numbers.get(semi_1_id) if global_numbers else None
-        semi_2_number = global_numbers.get(semi_2_id) if global_numbers else None
+        bronze_heading = f"COMBAT #{third_place_number} POUR LE BRONZE"
+        if bronze_result is not None:
+            bronze_heading += f" · {bronze_result.method}"
+
+        def bronze_fighter(name: str) -> str:
+            winner_class = (
+                " winner"
+                if bronze_result is not None and result_winner_is(bronze_result, name)
+                else ""
+            )
+            pending_class = " pending" if name.startswith("Perdant") else ""
+            return (
+                f'<div class="fighter{pending_class}{winner_class}">'
+                f"<span>{html.escape(name)}</span></div>"
+            )
+
         third_place = (
             '<section class="third-place"><h3>Petite finale, 3e place</h3>'
             f'<article class="match"><div class="match-heading">'
-            f"COMBAT #{third_place_number} POUR LE BRONZE</div>"
-            f'<div class="fighter pending">'
-            f'{html.escape(f"Perdant Combat #{semi_1_number}" if semi_1_number else "Perdant demi-finale 1")}'
-            '</div>'
-            f'<div class="fighter pending">'
-            f'{html.escape(f"Perdant Combat #{semi_2_number}" if semi_2_number else "Perdant demi-finale 2")}'
-            '</div></article></section>'
+            f"{html.escape(bronze_heading)}</div>"
+            f"{bronze_fighter(bronze_participants[0])}"
+            f"{bronze_fighter(bronze_participants[1])}"
+            '</article></section>'
         )
     direct_final_note = (
         '<p class="help">Finale directe : le vainqueur remporte l’or, le perdant l’argent.</p>'
@@ -1031,6 +1117,7 @@ def build_pdf(
     bracket_by_category: dict[Category, list[list[Match]]],
     global_numbers: dict[str, int] | None = None,
     show_third_place: bool = True,
+    bout_results: Sequence[BoutResult] | None = None,
 ) -> bytes:
     from reportlab.lib.colors import HexColor, white
     from reportlab.lib.pagesizes import A4, landscape
@@ -1423,13 +1510,21 @@ def build_pdf(
             match_number = numbers.get((round_index, match_index))
             if not match.is_bye and match_number is None:
                 raise ValueError("Numéro de combat manquant dans le tableau PDF.")
+            participants = match_participants(
+                match,
+                round_index,
+                rounds,
+                numbers,
+                bout_results,
+            )
             bout_result = (
-                result_for_bout_or_pair(
+                bracket_result_for_bout_or_pair(
                     match_number,
-                    match.first.display_name if match.first is not None else "",
-                    match.second.display_name if match.second is not None else "",
+                    participants[0] if participants else "",
+                    participants[1] if len(participants) > 1 else "",
+                    bout_results,
                 )
-                if match.first is not None or match.second is not None
+                if participants
                 else None
             )
             heading = (
@@ -1441,7 +1536,7 @@ def build_pdf(
             pdf.drawString(x + 7, y + card_height - 12, heading)
             pdf.setStrokeColor(HexColor("#e8e8e4"))
             pdf.line(x, y + 19, x + card_width, y + 19)
-            names = match_participants(match, round_index, rounds, numbers)
+            names = participants
             participant_fighters = (
                 [match.first] if match.is_bye else [match.first, match.second]
             )
@@ -1488,29 +1583,65 @@ def build_pdf(
                 stroke=0,
             )
             pdf.rect(bronze_x, bronze_y + bronze_height - 17, bronze_width, 5, fill=1, stroke=0)
-            pdf.setFillColor(ink)
-            pdf.setFont("Helvetica-Bold", 7.5)
-            pdf.drawString(
-                bronze_x + 7,
-                bronze_y + bronze_height - 12,
-                f"COMBAT #{third_place_number} POUR LE BRONZE",
-            )
-            pdf.setFont("Helvetica", 8.5)
             semi_round_index = len(rounds) - 2
-            semi_1_id = category_bout_id(category, semi_round_index, 0)
-            semi_2_id = category_bout_id(category, semi_round_index, 1)
-            semi_1_number = global_numbers.get(semi_1_id) if global_numbers else None
-            semi_2_number = global_numbers.get(semi_2_id) if global_numbers else None
-            pdf.drawString(
-                bronze_x + 7,
-                bronze_y + 24,
-                f"Perdant Combat #{semi_1_number}" if semi_1_number else "Perdant demi-finale 1",
+            semi_numbers = (
+                numbers.get((semi_round_index, 0)),
+                numbers.get((semi_round_index, 1)),
             )
-            pdf.drawString(
-                bronze_x + 7,
-                bronze_y + 8,
-                f"Perdant Combat #{semi_2_number}" if semi_2_number else "Perdant demi-finale 2",
+            bronze_participants: list[str] = []
+            for semi_index, semi_match in enumerate(rounds[semi_round_index]):
+                semi_names = match_participants(
+                    semi_match,
+                    semi_round_index,
+                    rounds,
+                    numbers,
+                    bout_results,
+                )
+                semi_result = bracket_result_for_bout_or_pair(
+                    semi_numbers[semi_index],
+                    semi_names[0] if semi_names else "",
+                    semi_names[1] if len(semi_names) > 1 else "",
+                    bout_results,
+                )
+                if semi_result is None or semi_result.winner is None:
+                    semi_number = semi_numbers[semi_index]
+                    bronze_participants.append(
+                        f"Perdant Combat #{semi_number}"
+                        if semi_number is not None
+                        else f"Perdant demi-finale {semi_index + 1}"
+                    )
+                else:
+                    bronze_participants.append(
+                        semi_names[1]
+                        if result_winner_is(semi_result, semi_names[0])
+                        else semi_names[0]
+                    )
+            bronze_result = bracket_result_for_bout_or_pair(
+                third_place_number,
+                bronze_participants[0],
+                bronze_participants[1],
+                bout_results,
             )
+            if bronze_result is not None:
+                pdf.setFillColor(ink)
+                pdf.setFont("Helvetica-Bold", 7.5)
+                pdf.drawString(
+                    bronze_x + 7,
+                    bronze_y + bronze_height - 12,
+                    f"COMBAT #{third_place_number} POUR LE BRONZE · {bronze_result.method}",
+                )
+            for index, name in enumerate(bronze_participants):
+                if bronze_result is not None and result_winner_is(bronze_result, name):
+                    pdf.setFillColor(HexColor("#756400"))
+                    pdf.setFont("Helvetica-Bold", 8.5)
+                else:
+                    pdf.setFillColor(ink)
+                    pdf.setFont("Helvetica", 8.5)
+                pdf.drawString(
+                    bronze_x + 7,
+                    bronze_y + 24 - index * 16,
+                    name[:28],
+                )
 
         pdf.restoreState()
         pdf.showPage()
@@ -1907,14 +2038,14 @@ def main() -> None:
                 render_bracket_html(
                     absolute_fighters,
                     absolute_rounds,
-                    show_third_place=False,
+                    bout_results=ABSOLUTE_OPEN_RESULTS,
                 ),
                 unsafe_allow_html=True,
             )
             absolute_pdf = build_pdf(
                 {ABSOLUTE_OPEN_CATEGORY: absolute_fighters},
                 {ABSOLUTE_OPEN_CATEGORY: absolute_rounds},
-                show_third_place=False,
+                bout_results=ABSOLUTE_OPEN_RESULTS,
             )
             st.download_button(
                 "Enregistrer cette catégorie en PDF",
