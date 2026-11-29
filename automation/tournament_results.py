@@ -101,5 +101,24 @@ def result_for_bout(bout_number: int) -> BoutResult | None:
     return None
 
 
+def result_for_bout_or_pair(
+    bout_number: int | None,
+    fighter_a: str,
+    fighter_b: str,
+) -> BoutResult | None:
+    by_pair = result_for_pair(fighter_a, fighter_b)
+    if by_pair is not None:
+        return by_pair
+    if bout_number is not None:
+        by_number = result_for_bout(bout_number)
+        if (
+            by_number is not None
+            and pair_key(by_number.fighter_a, by_number.fighter_b)
+            == pair_key(fighter_a, fighter_b)
+        ):
+            return by_number
+    return None
+
+
 def result_winner_is(result: BoutResult, fighter_name: str) -> bool:
     return normalize_fighter_name(result.winner) == normalize_fighter_name(fighter_name)

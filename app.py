@@ -21,6 +21,7 @@ from automation.tournament_results import (
     CURRENT_BOUT_NUMBER,
     normalize_fighter_name,
     result_for_bout,
+    result_for_bout_or_pair,
     result_for_pair,
     result_winner_is,
 )
@@ -388,7 +389,15 @@ def match_participants(
             source_number = numbers.get((round_index - 1, source_match.index))
             if source_number is None:
                 raise ValueError("Combat source manquant pour un participant du tableau.")
-            source_result = result_for_bout(source_number)
+            source_result = (
+                result_for_bout_or_pair(
+                    source_number,
+                    source_match.first.display_name if source_match.first is not None else "",
+                    source_match.second.display_name if source_match.second is not None else "",
+                )
+                if source_match.first is not None or source_match.second is not None
+                else None
+            )
             if source_result is not None:
                 participants.append(source_result.winner)
                 continue
@@ -439,13 +448,11 @@ def compact_result(
     fighter_b: str,
     bout_number: int | None = None,
 ) -> str:
-    result = (
-        result_for_bout(bout_number)
-        if bout_number is not None
-        else None
+    result = result_for_bout_or_pair(
+        bout_number,
+        fighter_a,
+        fighter_b,
     )
-    if result is None:
-        result = result_for_pair(fighter_a, fighter_b)
     if result is None:
         return ""
     side = "A" if result_winner_is(result, fighter_a) else "B"
@@ -471,13 +478,11 @@ def render_round_robin_html(
     }
     for index, (first, second) in enumerate(round_robin_matches(fighters), start=1):
         bout_number = bout_numbers.get(index)
-        result = (
-            result_for_bout(bout_number)
-            if bout_number is not None
-            else None
+        result = result_for_bout_or_pair(
+            bout_number,
+            first.display_name,
+            second.display_name,
         )
-        if result is None:
-            result = result_for_pair(first.display_name, second.display_name)
         if result is not None:
             wins[normalize_fighter_name(result.winner)] += 1
         result_badge = f" · {html.escape(result.method)}" if result else ""
@@ -806,8 +811,12 @@ def render_bracket_html(
                 match_participants(match, round_index, rounds, numbers),
                 [match.first] if match.is_bye else [match.first, match.second],
                 (
-                    result_for_bout(match_number)
-                    if match_number is not None
+                    result_for_bout_or_pair(
+                        match_number,
+                        match.first.display_name if match.first is not None else "",
+                        match.second.display_name if match.second is not None else "",
+                    )
+                    if match.first is not None or match.second is not None
                     else None
                 ),
             )
@@ -1023,9 +1032,11 @@ def build_pdf(
                     if global_numbers
                     else index
                 )
-                pool_result = result_for_bout(pool_number)
-                if pool_result is None:
-                    pool_result = result_for_pair(first.display_name, second.display_name)
+                pool_result = result_for_bout_or_pair(
+                    pool_number,
+                    first.display_name,
+                    second.display_name,
+                )
                 if pool_result is not None:
                     pool_wins[normalize_fighter_name(pool_result.winner)] += 1
                 pdf.setFillColor(white)
@@ -1298,8 +1309,12 @@ def build_pdf(
             if not match.is_bye and match_number is None:
                 raise ValueError("Numéro de combat manquant dans le tableau PDF.")
             bout_result = (
-                result_for_bout(match_number)
-                if match_number is not None
+                result_for_bout_or_pair(
+                    match_number,
+                    match.first.display_name if match.first is not None else "",
+                    match.second.display_name if match.second is not None else "",
+                )
+                if match.first is not None or match.second is not None
                 else None
             )
             heading = (

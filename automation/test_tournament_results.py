@@ -4,6 +4,7 @@ from tournament_results import (
     CURRENT_BOUT_NUMBER,
     TOURNAMENT_RESULTS,
     result_for_bout,
+    result_for_bout_or_pair,
     result_for_pair,
     result_winner_is,
 )
@@ -30,6 +31,16 @@ class TournamentResultsTests(unittest.TestCase):
         assert result is not None
         self.assertEqual(result.winner, "DAM Daven")
         self.assertEqual(result.method, "Sub")
+
+    def test_result_lookup_falls_back_to_the_pair(self) -> None:
+        result = result_for_bout_or_pair(
+            99,
+            "DE YZAGUIRRE Tom",
+            "SOLER Kalvyn",
+        )
+        self.assertIsNotNone(result)
+        assert result is not None
+        self.assertEqual(result.winner, "DE YZAGUIRRE Tom")
 
     def test_pair_lookup_ignores_name_case_accents_and_order(self) -> None:
         result = result_for_pair("dam daven", "POLLET Lucas")
