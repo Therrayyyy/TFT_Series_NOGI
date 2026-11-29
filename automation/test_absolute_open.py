@@ -108,6 +108,7 @@ class AbsoluteOpenTests(unittest.TestCase):
         pdf = build_pdf(
             {ABSOLUTE_OPEN_CATEGORY: fighters},
             {ABSOLUTE_OPEN_CATEGORY: rounds},
+            global_numbers={"regular-category-bout": 99},
             bout_results=ABSOLUTE_OPEN_RESULTS,
         )
         self.assertTrue(pdf.startswith(b"%PDF"))

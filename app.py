@@ -368,7 +368,7 @@ def global_combat_numbers(
 ) -> dict[tuple[int, int], int]:
     if not global_numbers:
         return combat_numbers(rounds)
-    return {
+    numbers = {
         (round_index, match.index): global_numbers[
             category_bout_id(category, round_index, match.index)
         ]
@@ -377,6 +377,7 @@ def global_combat_numbers(
         if not match.is_bye
         and category_bout_id(category, round_index, match.index) in global_numbers
     }
+    return numbers or combat_numbers(rounds)
 
 
 def bracket_layout(rounds: Sequence[Sequence[Match]]) -> tuple[list[tuple[int, str]], int]:
@@ -473,20 +474,19 @@ def bracket_result_for_bout_or_pair(
     fighter_b: str,
     bout_results: Sequence[BoutResult] | None = None,
 ) -> BoutResult | None:
-    if bout_results is None:
-        return result_for_bout_or_pair(bout_number, fighter_a, fighter_b)
-    target_pair = pair_key(fighter_a, fighter_b)
-    for result in bout_results:
-        if pair_key(result.fighter_a, result.fighter_b) == target_pair:
-            return result
-    if bout_number is not None:
+    if bout_results is not None:
+        target_pair = pair_key(fighter_a, fighter_b)
         for result in bout_results:
-            if (
-                result.bout_number == bout_number
-                and pair_key(result.fighter_a, result.fighter_b) == target_pair
-            ):
+            if pair_key(result.fighter_a, result.fighter_b) == target_pair:
                 return result
-    return None
+        if bout_number is not None:
+            for result in bout_results:
+                if (
+                    result.bout_number == bout_number
+                    and pair_key(result.fighter_a, result.fighter_b) == target_pair
+                ):
+                    return result
+    return result_for_bout_or_pair(bout_number, fighter_a, fighter_b)
 
 
 def fighter_card(
@@ -1118,6 +1118,7 @@ def build_pdf(
     global_numbers: dict[str, int] | None = None,
     show_third_place: bool = True,
     bout_results: Sequence[BoutResult] | None = None,
+    categories_without_third_place: frozenset[Category] = frozenset(),
 ) -> bytes:
     from reportlab.lib.colors import HexColor, white
     from reportlab.lib.pagesizes import A4, landscape
@@ -1146,6 +1147,7 @@ def build_pdf(
         single_left = bool(rounds and len(rounds[0]) <= 4)
         has_third_place = (
             show_third_place
+            and category not in categories_without_third_place
             and len(fighters) >= 4
             and len(rounds) >= 2
             and len(rounds[-2]) == 2
@@ -2055,11 +2057,18 @@ def main() -> None:
                 key="absolute-open-pdf",
             )
 
+    all_grouped = {**grouped, ABSOLUTE_OPEN_CATEGORY: absolute_fighters}
+    all_brackets = {
+        **st.session_state["tournament_brackets"],
+        ABSOLUTE_OPEN_CATEGORY: absolute_rounds,
+    }
     try:
         pdf_bytes = build_pdf(
-            grouped,
-            st.session_state["tournament_brackets"],
+            all_grouped,
+            all_brackets,
             global_numbers,
+            bout_results=ABSOLUTE_OPEN_RESULTS,
+            categories_without_third_place=frozenset({ABSOLUTE_OPEN_CATEGORY}),
         )
     except ImportError:
         st.warning("L’export PDF nécessite reportlab. Vous pouvez imprimer cette page avec Ctrl+P.")
