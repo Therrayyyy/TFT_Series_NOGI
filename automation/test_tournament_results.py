@@ -12,17 +12,17 @@ from tournament_results import (
 
 class TournamentResultsTests(unittest.TestCase):
     def test_current_bout_is_next_unfinished_combat(self) -> None:
-        self.assertEqual(CURRENT_BOUT_NUMBER, 9)
+        self.assertEqual(CURRENT_BOUT_NUMBER, 10)
 
     def test_four_reported_results_are_hard_coded(self) -> None:
-        self.assertEqual(len(TOURNAMENT_RESULTS), 8)
+        self.assertEqual(len(TOURNAMENT_RESULTS), 9)
         self.assertEqual(
             [result.method for result in TOURNAMENT_RESULTS],
-            ["Dec", "Sub", "Dec", "Dec", "Dec", "Dec", "Sub", "Sub"],
+            ["Dec", "Sub", "Dec", "Dec", "Dec", "Dec", "Sub", "Sub", "Sub"],
         )
         self.assertEqual(
             [result.bout_number for result in TOURNAMENT_RESULTS],
-            [1, 2, 3, 4, 5, 6, 7, 8],
+            [1, 2, 3, 4, 5, 6, 7, 8, 9],
         )
 
     def test_results_can_be_retrieved_by_official_bout_number(self) -> None:
