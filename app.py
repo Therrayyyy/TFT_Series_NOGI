@@ -19,6 +19,7 @@ from automation.schedule_tournament import (
 )
 from automation.tournament_results import (
     normalize_fighter_name,
+    result_for_bout,
     result_for_pair,
     result_winner_is,
 )
@@ -383,17 +384,13 @@ def match_participants(
             participants.append(fighter.display_name)
         elif round_index > 0:
             source_match = rounds[round_index - 1][match.index * 2 + slot]
-            if source_match.first is not None and source_match.second is not None:
-                source_result = result_for_pair(
-                    source_match.first.display_name,
-                    source_match.second.display_name,
-                )
-                if source_result is not None:
-                    participants.append(source_result.winner)
-                    continue
             source_number = numbers.get((round_index - 1, source_match.index))
             if source_number is None:
                 raise ValueError("Combat source manquant pour un participant du tableau.")
+            source_result = result_for_bout(source_number)
+            if source_result is not None:
+                participants.append(source_result.winner)
+                continue
             participants.append(f"Vainqueur Combat #{source_number}")
         else:
             participants.append("À déterminer")
@@ -436,8 +433,18 @@ def round_robin_matches(fighters: Sequence[Fighter]) -> list[tuple[Fighter, Figh
     return [(first, second), (second, third), (first, third)]
 
 
-def compact_result(fighter_a: str, fighter_b: str) -> str:
-    result = result_for_pair(fighter_a, fighter_b)
+def compact_result(
+    fighter_a: str,
+    fighter_b: str,
+    bout_number: int | None = None,
+) -> str:
+    result = (
+        result_for_bout(bout_number)
+        if bout_number is not None
+        else None
+    )
+    if result is None:
+        result = result_for_pair(fighter_a, fighter_b)
     if result is None:
         return ""
     side = "A" if result_winner_is(result, fighter_a) else "B"
@@ -462,7 +469,14 @@ def render_round_robin_html(
         for fighter in fighters
     }
     for index, (first, second) in enumerate(round_robin_matches(fighters), start=1):
-        result = result_for_pair(first.display_name, second.display_name)
+        bout_number = bout_numbers.get(index)
+        result = (
+            result_for_bout(bout_number)
+            if bout_number is not None
+            else None
+        )
+        if result is None:
+            result = result_for_pair(first.display_name, second.display_name)
         if result is not None:
             wins[normalize_fighter_name(result.winner)] += 1
         result_badge = f" · {html.escape(result.method)}" if result else ""
@@ -691,7 +705,7 @@ def render_schedule_html(
             f"<td>{fighter_html(values['Combattant A'])}</td>"
             '<td class="schedule-vs">VS</td>'
             f"<td>{fighter_html(values['Combattant B'])}</td>"
-            f'<td class="schedule-result">{html.escape(compact_result(str(values["Combattant A"]), str(values["Combattant B"])))}</td>'
+            f'<td class="schedule-result">{html.escape(compact_result(str(values["Combattant A"]), str(values["Combattant B"]), number))}</td>'
             "</tr>"
         )
     return (
@@ -789,11 +803,8 @@ def render_bracket_html(
                 match_participants(match, round_index, rounds, numbers),
                 [match.first] if match.is_bye else [match.first, match.second],
                 (
-                    result_for_pair(
-                        match.first.display_name,
-                        match.second.display_name,
-                    )
-                    if match.first is not None and match.second is not None
+                    result_for_bout(match_number)
+                    if match_number is not None
                     else None
                 ),
             )
@@ -1009,7 +1020,9 @@ def build_pdf(
                     if global_numbers
                     else index
                 )
-                pool_result = result_for_pair(first.display_name, second.display_name)
+                pool_result = result_for_bout(pool_number)
+                if pool_result is None:
+                    pool_result = result_for_pair(first.display_name, second.display_name)
                 if pool_result is not None:
                     pool_wins[normalize_fighter_name(pool_result.winner)] += 1
                 pdf.setFillColor(white)
@@ -1282,8 +1295,8 @@ def build_pdf(
             if not match.is_bye and match_number is None:
                 raise ValueError("Numéro de combat manquant dans le tableau PDF.")
             bout_result = (
-                result_for_pair(match.first.display_name, match.second.display_name)
-                if match.first is not None and match.second is not None
+                result_for_bout(match_number)
+                if match_number is not None
                 else None
             )
             heading = (
@@ -1712,7 +1725,11 @@ def main() -> None:
                 for position, bout_id in enumerate(schedule_report["order"])
             }
             schedule_frame["Résultat"] = [
-                compact_result(str(row["Combattant A"]), str(row["Combattant B"]))
+                compact_result(
+                    str(row["Combattant A"]),
+                    str(row["Combattant B"]),
+                    int(row["Ordre (#)"]),
+                )
                 for _, row in schedule_frame.iterrows()
             ]
 

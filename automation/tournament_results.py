@@ -10,6 +10,7 @@ class BoutResult:
     fighter_b: str
     winner: str
     method: str
+    bout_number: int | None = None
 
 
 # Hard-coded live results are kept separate from tournament_public.json, which
@@ -20,24 +21,28 @@ TOURNAMENT_RESULTS = (
         fighter_b="DAVEZAC MEVIZOU Noemie",
         winner="QOSJA Alexia",
         method="Dec",
+        bout_number=1,
     ),
     BoutResult(
         fighter_a="POLLET Lucas",
         fighter_b="DAM Daven",
         winner="DAM Daven",
         method="Sub",
+        bout_number=2,
     ),
     BoutResult(
         fighter_a="OJEDA Ghislain",
         fighter_b="SOLER Kalvyn",
         winner="OJEDA Ghislain",
         method="Dec",
+        bout_number=3,
     ),
     BoutResult(
         fighter_a="PANEPINTO Paul",
         fighter_b="DAVIS Adlai",
         winner="DAVIS Adlai",
         method="Dec",
+        bout_number=4,
     ),
 )
 
@@ -62,6 +67,13 @@ def result_for_pair(fighter_a: str, fighter_b: str) -> BoutResult | None:
     key = pair_key(fighter_a, fighter_b)
     for result in TOURNAMENT_RESULTS:
         if pair_key(result.fighter_a, result.fighter_b) == key:
+            return result
+    return None
+
+
+def result_for_bout(bout_number: int) -> BoutResult | None:
+    for result in TOURNAMENT_RESULTS:
+        if result.bout_number == bout_number:
             return result
     return None
 

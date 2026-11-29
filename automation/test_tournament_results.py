@@ -2,6 +2,7 @@ import unittest
 
 from tournament_results import (
     TOURNAMENT_RESULTS,
+    result_for_bout,
     result_for_pair,
     result_winner_is,
 )
@@ -14,6 +15,17 @@ class TournamentResultsTests(unittest.TestCase):
             [result.method for result in TOURNAMENT_RESULTS],
             ["Dec", "Sub", "Dec", "Dec"],
         )
+        self.assertEqual(
+            [result.bout_number for result in TOURNAMENT_RESULTS],
+            [1, 2, 3, 4],
+        )
+
+    def test_results_can_be_retrieved_by_official_bout_number(self) -> None:
+        result = result_for_bout(2)
+        self.assertIsNotNone(result)
+        assert result is not None
+        self.assertEqual(result.winner, "DAM Daven")
+        self.assertEqual(result.method, "Sub")
 
     def test_pair_lookup_ignores_name_case_accents_and_order(self) -> None:
         result = result_for_pair("dam daven", "POLLET Lucas")
