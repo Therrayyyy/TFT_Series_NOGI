@@ -13,10 +13,7 @@ from typing import Any, Sequence
 import pandas as pd
 import streamlit as st
 
-from automation.schedule_tournament import (
-    export_schedule_pdf_bytes,
-    generate_schedule,
-)
+from automation.schedule_tournament import generate_schedule
 from automation.tournament_results import (
     BoutResult,
     CURRENT_BOUT_NUMBER,
@@ -1672,20 +1669,6 @@ def render_category(
                 render_bracket_html(fighters, rounds, category, global_numbers),
                 unsafe_allow_html=True,
             )
-            category_pdf = build_pdf(
-                {category: fighters},
-                {category: rounds},
-                global_numbers,
-            )
-            st.download_button(
-                "Enregistrer cette catégorie en PDF",
-                data=category_pdf,
-                file_name=f"tft-serie-no-gi-1_{category_filename(category)}.pdf",
-                mime="application/pdf",
-                key=f"category-pdf-{category_filename(category)}",
-                on_click="ignore",
-                width="stretch",
-            )
 
 
 def category_filename(category: Category) -> str:
@@ -2044,42 +2027,6 @@ def main() -> None:
                 ),
                 unsafe_allow_html=True,
             )
-            absolute_pdf = build_pdf(
-                {ABSOLUTE_OPEN_CATEGORY: absolute_fighters},
-                {ABSOLUTE_OPEN_CATEGORY: absolute_rounds},
-                bout_results=ABSOLUTE_OPEN_RESULTS,
-            )
-            st.download_button(
-                "Enregistrer cette catégorie en PDF",
-                data=absolute_pdf,
-                file_name="TFT_Serie_No-GI_1_Absolute_Open.pdf",
-                mime="application/pdf",
-                key="absolute-open-pdf",
-            )
-
-    all_grouped = {**grouped, ABSOLUTE_OPEN_CATEGORY: absolute_fighters}
-    all_brackets = {
-        **st.session_state["tournament_brackets"],
-        ABSOLUTE_OPEN_CATEGORY: absolute_rounds,
-    }
-    try:
-        pdf_bytes = build_pdf(
-            all_grouped,
-            all_brackets,
-            global_numbers,
-            bout_results=ABSOLUTE_OPEN_RESULTS,
-            categories_without_third_place=frozenset({ABSOLUTE_OPEN_CATEGORY}),
-        )
-    except ImportError:
-        st.warning("L’export PDF nécessite reportlab. Vous pouvez imprimer cette page avec Ctrl+P.")
-    else:
-        st.download_button(
-            "Télécharger les tableaux en PDF",
-            data=pdf_bytes,
-            file_name="TFT_Serie_No-GI_1_tableaux.pdf",
-            mime="application/pdf",
-            type="primary",
-        )
 
     st.subheader("Ordre de passage")
     if not schedule_bouts:
@@ -2093,22 +2040,6 @@ def main() -> None:
                     render_schedule_html(schedule_frame, fighters),
                     unsafe_allow_html=True,
                 )
-                try:
-                    schedule_pdf = export_schedule_pdf_bytes(
-                        schedule_frame,
-                        schedule_report,
-                        {fighter.display_name: fighter for fighter in fighters},
-                    )
-                except ImportError:
-                    st.caption("L’export PDF nécessite reportlab.")
-                else:
-                    st.download_button(
-                        "Télécharger l’ordre en PDF",
-                        data=schedule_pdf,
-                        file_name="TFT_Serie_No-GI_1_ordre_de_passage.pdf",
-                        mime="application/pdf",
-                        key="schedule-pdf",
-                    )
 
 if __name__ == "__main__":
     main()
