@@ -44,6 +44,13 @@ TOURNAMENT_RESULTS = (
         method="Dec",
         bout_number=4,
     ),
+    BoutResult(
+        fighter_a="QOSJA Alexia",
+        fighter_b="NOÉMIE OU ALEXIA",
+        winner="QOSJA Alexia",
+        method="Dec",
+        bout_number=5,
+    ),
 )
 
 
