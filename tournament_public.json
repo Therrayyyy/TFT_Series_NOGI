@@ -465,32 +465,17 @@
           "age_band": "F",
           "weight": "+60",
           "level": "Unique"
+        },
+        {
+          "last_name": "Noémie",
+          "first_name": "OU ALEXIA",
+          "sex": "Femme",
+          "age_band": "F",
+          "weight": "+60",
+          "level": "Unique"
         }
       ],
-      "rounds": [
-        [
-          {
-            "index": 0,
-            "first": {
-              "last_name": "DAVEZAC MEVIZOU",
-              "first_name": "Noemie",
-              "sex": "Femme",
-              "age_band": "F",
-              "weight": "+60",
-              "level": "Unique"
-            },
-            "second": {
-              "last_name": "qosja",
-              "first_name": "alexia",
-              "sex": "Femme",
-              "age_band": "F",
-              "weight": "+60",
-              "level": "Unique"
-            },
-            "is_bye": false
-          }
-        ]
-      ]
+      "rounds": []
     }
   ]
 }
